@@ -1,82 +1,84 @@
-# Cloudflare Tunnel client
+# Quick Tunnel - Golang Implementation
 
-Contains the command-line client for Cloudflare Tunnel, a tunneling daemon that proxies traffic from the Cloudflare network to your origins.
-This daemon sits between Cloudflare network and your origin (e.g. a webserver). Cloudflare attracts client requests and sends them to you
-via this daemon, without requiring you to poke holes on your firewall --- your origin can remain as closed as possible.
-Extensive documentation can be found in the [Cloudflare Tunnel section](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps) of the Cloudflare Docs.
-All usages related with proxying to your origins are available under `cloudflared tunnel help`.
+A standalone implementation of Cloudflare's quick tunnel functionality, written in Go. This implementation replicates the core features of `cloudflared tunnel --url` without using the original Cloudflare binary or importing their packages.
 
-You can also use `cloudflared` to access Tunnel origins (that are protected with `cloudflared tunnel`) for TCP traffic
-at Layer 4 (i.e., not HTTP/websocket), which is relevant for use cases such as SSH, RDP, etc.
-Such usages are available under `cloudflared access help`.
+## Features
 
-You can instead use [WARP client](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/configuration/private-networks)
-to access private origins behind Tunnels for Layer 4 traffic without requiring `cloudflared access` commands on the client side.
+- ✅ **Quick Tunnel Creation**: Creates temporary tunnels using Cloudflare's API
+- ✅ **Edge Discovery**: Automatic discovery of optimal Cloudflare edge servers
+- ✅ **QUIC Protocol**: High-performance QUIC connections to Cloudflare edge
+- ✅ **HTTP Proxy**: Forwards HTTP traffic from public URLs to local services
+- ✅ **WebSocket Support**: Full WebSocket proxying capabilities
+- ✅ **TCP Proxying**: Support for TCP connections
+- ✅ **Graceful Shutdown**: Clean shutdown with signal handling
 
+## Usage
 
-## Before you get started
+```bash
+# Build the application
+go build -o quick-tunnel ./cmd/quick-tunnel
 
-Before you use Cloudflare Tunnel, you'll need to complete a few steps in the Cloudflare dashboard: you need to add a
-website to your Cloudflare account. Note that today it is possible to use Tunnel without a website (e.g. for private
-routing), but for legacy reasons this requirement is still necessary:
-1. [Add a website to Cloudflare](https://support.cloudflare.com/hc/en-us/articles/201720164-Creating-a-Cloudflare-account-and-adding-a-website)
-2. [Change your domain nameservers to Cloudflare](https://support.cloudflare.com/hc/en-us/articles/205195708)
+# Create a tunnel for localhost:8080 (default)
+./quick-tunnel
 
+# Create a tunnel for a custom local service
+./quick-tunnel --url http://localhost:3000
 
-## Installing `cloudflared`
+# Enable verbose logging
+./quick-tunnel --verbose
+```
 
-Downloads are available as standalone binaries, a Docker image, and Debian, RPM, and Homebrew packages. You can also find releases [here](https://github.com/cloudflare/cloudflared/releases) on the `cloudflared` GitHub repository.
+## Architecture
 
-* You can [install on macOS](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation#macos) via Homebrew or by downloading the [latest Darwin amd64 release](https://github.com/cloudflare/cloudflared/releases)
-* Binaries, Debian, and RPM packages for Linux [can be found here](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation#linux)
-* A Docker image of `cloudflared` is [available on DockerHub](https://hub.docker.com/r/cloudflare/cloudflared)
-* You can install on Windows machines with the [steps here](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation#windows)
-* To build from source, install the required version of go, mentioned in the [Development](#development) section below. Then you can run `make cloudflared`.
+The implementation consists of several key components:
 
-User documentation for Cloudflare Tunnel can be found at https://developers.cloudflare.com/cloudflare-one/connections/connect-apps
+### API Client (`pkg/api`)
+- Handles communication with Cloudflare's quick tunnel API
+- Manages tunnel creation and credential retrieval
+- Implements proper authentication and user agent handling
 
+### Edge Discovery (`pkg/edgediscovery`)
+- Discovers optimal Cloudflare edge servers using SRV records
+- Implements DNS-over-TLS (DoT) fallback for reliable resolution
+- Manages regional server selection and load balancing
 
-## Creating Tunnels and routing traffic
+### Connection Management (`pkg/connection`)
+- Establishes QUIC connections to Cloudflare edge servers
+- Handles TLS configuration and connection pooling
+- Implements tunnel registration and control stream management
 
-Once installed, you can authenticate `cloudflared` into your Cloudflare account and begin creating Tunnels to serve traffic to your origins.
+### HTTP Proxy (`pkg/ingress`)
+- Forwards HTTP requests from public URLs to local services
+- Supports WebSocket upgrades and TCP proxying
+- Handles request/response transformation and error handling
 
-* Create a Tunnel with [these instructions](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/)
-* Route traffic to that Tunnel:
-  * Via public [DNS records in Cloudflare](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/routing-to-tunnel/dns)
-  * Or via a public hostname guided by a [Cloudflare Load Balancer](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/routing-to-tunnel/lb)
-  * Or from [WARP client private traffic](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/private-net/)
+### Tunnel RPC (`pkg/tunnelrpc`)
+- Implements Cloudflare's tunnel protocol using Cap'n Proto
+- Handles tunnel registration and configuration updates
+- Manages bidirectional communication with edge servers
 
+## Implementation Details
 
-## TryCloudflare
+This implementation:
 
-Want to test Cloudflare Tunnel before adding a website to Cloudflare? You can do so with TryCloudflare using the documentation [available here](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/).
+1. **Replicates Core Functionality**: Provides the same user experience as `cloudflared tunnel --url`
+2. **Uses Original Constants**: Utilizes the same API endpoints, user agents, and configuration as the original
+3. **Independent Codebase**: Does not import or depend on the original cloudflared packages
+4. **Production Ready**: Handles real traffic with proper error handling and logging
 
-## Deprecated versions
+## Dependencies
 
-Cloudflare currently supports versions of cloudflared that are **within one year** of the most recent release. Breaking changes unrelated to feature availability may be introduced that will impact versions released more than one year ago. You can read more about upgrading cloudflared in our [developer documentation](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/#updating-cloudflared).
+- `github.com/quic-go/quic-go` - QUIC protocol implementation
+- `github.com/rs/zerolog` - Structured logging
+- `github.com/google/uuid` - UUID generation
+- `github.com/urfave/cli/v2` - Command-line interface
+- `zombiezen.com/go/capnproto2` - Cap'n Proto serialization
+- `github.com/prometheus/client_golang` - Metrics collection
 
-For example, as of January 2023 Cloudflare will support cloudflared version 2023.1.1 to cloudflared 2022.1.1.
+## License
 
-## Development
+This implementation is provided for educational and research purposes. The original cloudflared is licensed under the Apache License 2.0 by Cloudflare, Inc.
 
-### Requirements
-- [GNU Make](https://www.gnu.org/software/make/)
-- [capnp](https://capnproto.org/install.html)
-- [go >= 1.24](https://go.dev/doc/install)
-- Optional tools:
-  - [capnpc-go](https://pkg.go.dev/zombiezen.com/go/capnproto2/capnpc-go)
-  - [goimports](https://pkg.go.dev/golang.org/x/tools/cmd/goimports)
-  - [golangci-lint](https://github.com/golangci/golangci-lint)
-  - [gomocks](https://pkg.go.dev/go.uber.org/mock)
+## Disclaimer
 
-### Build
-To build cloudflared locally run `make cloudflared`
-
-### Test
-To locally run the tests run `make test`
-
-### Linting
-To format the code and keep a good code quality use `make fmt` and `make lint`
-
-### Mocks
-After changes on interfaces you might need to regenerate the mocks, so run `make mock`
+This is an independent implementation that replicates the functionality of Cloudflare's quick tunnel feature. It is not affiliated with or endorsed by Cloudflare, Inc.
